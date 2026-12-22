@@ -1,0 +1,89 @@
+{
+  "_설명": {
+    "type": "토너 | 보라샴푸 | 트리트먼트 | 탈색 | 시술",
+    "minMinutes, maxMinutes": "권장 시간(분). 모르면 null 로 두면 화면에 '제품 설명서 확인'으로 나옵니다",
+    "minLevel, maxLevel": "이 제품이 잘 듣는 바탕 단계(5~10)",
+    "effect.to": "제품이 머리색을 끌고 가는 방향(CIELAB a, b). 'target' 이면 고른 목표 색. effect.L 은 최대로 물들었을 때 명도 변화",
+    "effect.levels": "true 면 색을 입히는 대신 바탕 단계를 올리는 제품(탈색)",
+    "preview": "3칸 비교. strength 는 0~1, 탈색은 levels(올라가는 단계 수)"
+  },
+  "products": [
+    {
+      "id": "bleach",
+      "name": "탈색제 (또는 미용실 탈색)",
+      "type": "탈색",
+      "direction": "바탕을 밝게. 노란기는 남음",
+      "minMinutes": null, "maxMinutes": null,
+      "minLevel": 5, "maxLevel": 9,
+      "cautions": ["손상이 가장 큰 단계예요. 이미 탈색한 부분에 겹쳐 바르지 마세요.", "두피가 따갑거나 화끈거리면 바로 헹구세요."],
+      "effect": { "levels": true },
+      "preview": [{ "label": "1회", "levels": 1.5 }, { "label": "2회", "levels": 3 }, { "label": "3회", "levels": 4 }]
+    },
+    {
+      "id": "wella-t18",
+      "name": "웰라 컬러참 T18 (현상제 별도)",
+      "type": "토너",
+      "direction": "보라 베이스로 노란기 중화",
+      "minMinutes": 10, "maxMinutes": 30,
+      "minLevel": 9, "maxLevel": 10,
+      "cautions": ["토너 1 : 현상제 2 비율로 섞어 써요.", "아주 밝은 머리는 금방 회보라로 넘어갈 수 있어 자주 확인하세요."],
+      "effect": { "to": { "a": 2, "b": 4 }, "L": -3 },
+      "preview": [{ "label": "10분", "strength": 0.4 }, { "label": "20분", "strength": 0.65 }, { "label": "30분", "strength": 0.85 }]
+    },
+    {
+      "id": "ezn-yellow-out",
+      "name": "이지엔 푸딩 옐로우 아웃",
+      "type": "토너",
+      "direction": "노란기를 줄이는 애쉬 방향",
+      "minMinutes": 10, "maxMinutes": null,
+      "minLevel": 9, "maxLevel": 10,
+      "cautions": ["애쉬 방향 토너라 올리브기나 노란기가 많이 남은 머리에서는 카키로 보일 수 있어요."],
+      "effect": { "to": { "a": -2, "b": 6 }, "L": -4 },
+      "preview": [{ "label": "10분", "strength": 0.4 }, { "label": "20분", "strength": 0.65 }, { "label": "30분", "strength": 0.85 }]
+    },
+    {
+      "id": "purple-shampoo",
+      "name": "보라샴푸",
+      "type": "보라샴푸",
+      "direction": "노란기를 조금씩 눌러 유지",
+      "minMinutes": 1, "maxMinutes": 2,
+      "minLevel": 8, "maxLevel": 10,
+      "cautions": ["이틀 이상 간격을 두세요.", "거품을 충분히 내서 고르게 발라야 얼룩이 덜 져요.", "올리브기는 거의 잡지 못해요."],
+      "effect": { "to": { "a": 2, "b": 8 }, "L": -2 },
+      "preview": [{ "label": "1회", "strength": 0.12 }, { "label": "3회", "strength": 0.3 }, { "label": "5회", "strength": 0.45 }]
+    },
+    {
+      "id": "treatment-ash-violet",
+      "name": "컬러 트리트먼트 (애쉬 바이올렛)",
+      "type": "트리트먼트",
+      "direction": "노란기를 누르고 옅은 보라 회색",
+      "minMinutes": null, "maxMinutes": null,
+      "minLevel": 9, "maxLevel": 10,
+      "cautions": ["손상된 끝부분이 더 진하게 물들 수 있어요."],
+      "effect": { "to": { "a": 5, "b": 0 }, "L": -4 },
+      "preview": [{ "label": "10분", "strength": 0.25 }, { "label": "20분", "strength": 0.4 }, { "label": "30분", "strength": 0.5 }]
+    },
+    {
+      "id": "treatment-rose",
+      "name": "컬러 트리트먼트 (로즈)",
+      "type": "트리트먼트",
+      "direction": "붉은기로 올리브·초록기 상쇄",
+      "minMinutes": null, "maxMinutes": null,
+      "minLevel": 8, "maxLevel": 10,
+      "cautions": ["많이 쓰면 분홍으로 넘어가요. 일반 트리트먼트에 섞어 옅게 시작하세요."],
+      "effect": { "to": { "a": 12, "b": 13 }, "L": -4 },
+      "preview": [{ "label": "10분", "strength": 0.25 }, { "label": "20분", "strength": 0.4 }, { "label": "30분", "strength": 0.5 }]
+    },
+    {
+      "id": "salon-toning",
+      "name": "미용실 토닝",
+      "type": "시술",
+      "direction": "목표 색에 맞춰 배합",
+      "minMinutes": null, "maxMinutes": null,
+      "minLevel": 8, "maxLevel": 10,
+      "cautions": ["원하는 색 사진과 지금까지의 탈색·염색 이력을 함께 알려주세요."],
+      "effect": { "to": "target", "L": -2 },
+      "preview": [{ "label": "10분", "strength": 0.45 }, { "label": "20분", "strength": 0.75 }, { "label": "30분", "strength": 0.95 }]
+    }
+  ]
+}
