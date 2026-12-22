@@ -20,16 +20,16 @@ const AdvisorEngine = (() => {
   const hexToLab = h => linToLab(...[1, 3, 5].map(i => toLin(parseInt(h.slice(i, i + 2), 16) / 255)));
   const labToHex = c => '#' + labToLin(c).map(v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('').toUpperCase();
 
-  /** 머리 픽셀 목록 [{L,a,b}] → 현재 바탕색과 뿌리 비율 */
+  /** 머리 픽셀 [L,a,b, L,a,b, ...] → 현재 바탕색과 뿌리 비율 */
   function analyze(px, cfg) {
-    if (px.length < 30) return null;
-    const s = [...px].sort((p, q) => p.L - q.L), r = cfg.roots, n = s.length;
-    const mean = list => { const o = { L: 0, a: 0, b: 0 }; for (const p of list) { o.L += p.L; o.a += p.a; o.b += p.b; } for (const k in o) o[k] /= list.length || 1; return o; };
-    let cut = s.findIndex(p => p.L >= r.maxL); if (cut < 0) cut = n;
+    const n = px.length / 3, r = cfg.roots; if (n < 30) return null;
+    const Ls = new Float32Array(n); for (let i = 0; i < n; i++) Ls[i] = px[i * 3]; Ls.sort();
+    const mean = (lo, hi) => { let k = 0, L = 0, a = 0, b = 0; for (let i = 0; i < px.length; i += 3) if (px[i] >= lo && px[i] < hi) { k++; L += px[i]; a += px[i + 1]; b += px[i + 2]; } return { L: L / (k || 1), a: a / (k || 1), b: b / (k || 1) }; };
+    let cut = Ls.findIndex(L => L >= r.maxL); if (cut < 0) cut = n;
     const rootRatio = cut / n;
-    const roots = rootRatio >= r.minRatio && 1 - rootRatio >= r.minBrightRatio && mean(s.slice(cut)).L - mean(s.slice(0, cut)).L >= r.minContrast;
+    const roots = rootRatio >= r.minRatio && 1 - rootRatio >= r.minBrightRatio && mean(r.maxL, Infinity).L - mean(-Infinity, r.maxL).L >= r.minContrast;
     // 뿌리가 15% 보다 넓으면 남은 뿌리가 평균을 끌어내리므로 함께 뺀다
-    return { ...mean(s.slice(Math.max(Math.floor(n * cfg.dropDarkest), roots ? cut : 0))), roots, rootRatio };
+    return { ...mean(Math.max(Ls[Math.floor(n * cfg.dropDarkest)], roots ? r.maxL : -Infinity), Infinity), roots, rootRatio };
   }
 
   const levelOf = (c, levels) => levels.find(l => c.L >= l.minL && c.b <= l.maxB) || levels[levels.length - 1];
@@ -132,7 +132,7 @@ if (typeof module !== 'undefined') module.exports = AdvisorEngine;
 // ───────────── 화면 ─────────────
 if (typeof document !== 'undefined') window.Advisor = (() => {
   const E = AdvisorEngine, VERDICT = { high: '가능성 높음', mid: '가능성 보통', low: '어려움' };
-  let R = null, P = null, measured = null, base = null, edited = false, result = null, picked = null, pickedByUser = false, thumbsDirty = false;
+  let R = null, P = null, measured = null, base = null, edited = false, result = null, picked = null, pickedByUser = false, thumbsDirty = false, visible = false;
 
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
   const swatch = (c, label) => { const i = el('i'); i.style.background = E.labToHex(c); return el('span', { className: 'sw' }, i, label); };
@@ -173,9 +173,9 @@ if (typeof document !== 'undefined') window.Advisor = (() => {
   /** 사진의 머리 픽셀에서 바탕색을 다시 잰다 */
   function measure() {
     if (!R || !S.samples || !S.mask) return;
-    const { idx, cie } = S.samples, px = [];
-    for (let k = 0; k < idx.length; k++) if (S.mask[idx[k]] >= 128) px.push({ L: cie[k * 3], a: cie[k * 3 + 1], b: cie[k * 3 + 2] });
-    measured = E.analyze(px, R.analysis);
+    const { idx, cie } = S.samples, px = new Float32Array(cie.length); let n = 0;
+    for (let k = 0; k < idx.length; k++) if (S.mask[idx[k]] >= 128) { px[n++] = cie[k * 3]; px[n++] = cie[k * 3 + 1]; px[n++] = cie[k * 3 + 2]; }
+    measured = E.analyze(px.subarray(0, n), R.analysis);
     if (!edited || !base) base = measured && { ...measured };
     syncBase(); update();
   }
@@ -208,10 +208,8 @@ if (typeof document !== 'undefined') window.Advisor = (() => {
 
     if (!pickedByUser || !r.products.some(p => p.id === picked)) { pickedByUser = false; picked = (r.products.find(p => p.type === '토너') || r.products[r.products.length - 1])?.id; }
     $('advProducts').replaceChildren(...r.products.map(p => {
-      const time = p.minMinutes == null && p.maxMinutes == null ? '제품 설명서 확인' : p.maxMinutes == null ? `${p.minMinutes}분부터 확인, 최대는 제품 설명서` : `${p.minMinutes}~${p.maxMinutes}분`;
-      const fit = p.fit === 'after' ? `지금은 이르고 바탕 ${p.minLevel}단계부터` : p.fit === 'over' ? '이미 충분히 밝아 필요 없음' : `바탕 ${p.minLevel}~${p.maxLevel}단계`;
-      const b = el('button', { type: 'button', onclick: () => { picked = p.id; pickedByUser = true; update(); $('advProducts').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); } },
-        el('strong', {}, p.name), el('span', {}, `${p.type} · ${p.direction}`), el('span', {}, `시간: ${time}`), el('span', {}, fit));
+      const b = el('button', { type: 'button', onclick: () => { const x = $('advProducts').scrollLeft; picked = p.id; pickedByUser = true; update(); $('advProducts').scrollLeft = x; $('advProducts').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); } },
+        el('strong', {}, p.name), el('span', {}, p.type + (p.fit === 'after' ? ` · ${p.minLevel}단계부터` : p.fit === 'over' ? ' · 지금은 필요 없음' : '')));
       b.setAttribute('aria-pressed', p.id === picked);
       return el('li', {}, b);
     }));
@@ -222,28 +220,30 @@ if (typeof document !== 'undefined') window.Advisor = (() => {
     const p = result.products.find(q => q.id === picked); $('advPreview').hidden = !p; if (!p) return;
     const cells = E.cellsOf(base, p, R), bleachRoots = !!p.effect.levels && base.roots;
     $('advPreviewTitle').textContent = `${p.name} 예상 변화${bleachRoots ? ' (뿌리에만)' : ''}`;
+    const time = p.minMinutes == null && p.maxMinutes == null ? '제품 설명서 확인' : p.maxMinutes == null ? `${p.minMinutes}분부터 확인, 최대는 제품 설명서` : `${p.minMinutes}~${p.maxMinutes}분`;
+    $('advInfo').textContent = `${p.direction} · 시간: ${time} · 바탕 ${p.minLevel}~${p.maxLevel}단계용`;
     $('advCautions').replaceChildren(...p.cautions.map(t => el('li', {}, t)));
     $('advThumbs').style.setProperty('--n', cells.length);
     $('advThumbs').replaceChildren(...['light', 'dark'].flatMap(side => cells.map(cell => {
       const c = E.applyProduct(base, target, p, cell, side, R), fig = el('figure', {}, el('canvas'), el('figcaption', {}, swatch(c, `${cell.label} · ${side === 'light' ? '밝은 쪽' : '어두운 쪽'}`)));
       fig.color = c; fig.rootMode = bleachRoots ? 2 : base.roots; return fig;
     })));
-    thumbsDirty = true; invalidate();
+    thumbsDirty = true; if (visible) invalidate();
   }
 
   const okOf = c => { const q = E.labToLin(c); return linOklab(...q); };
   /** app.js 의 render() 가 본 화면을 그리기 직전에 부른다. 같은 WebGL 캔버스를 잠시 빌려 쓴다 */
   function draw() {
-    if (!thumbsDirty || !result || !S.stats?.total) return;
+    if (!visible || !thumbsDirty || !result || !S.stats?.total) return;
     const figs = $('advThumbs').children; if (!figs.length || !figs[0].clientWidth) return;
     thumbsDirty = false;
     const { rect, ratio } = gridCrop(), w = clamp(Math.round(figs[0].clientWidth * Math.min(2, devicePixelRatio || 1)), 80, 700), h = Math.round(w * ratio), from = okOf(base);
     // 색을 입히는 제품은 어두운 뿌리를 못 밝히므로 뿌리를 그대로 둔다. 뿌리 탈색은 반대로 뿌리만 바꾼다
     const rootTh = okOf({ L: R.analysis.roots.maxL, a: 0, b: 0 })[0];
     for (const fig of figs) {
-      const c = fig.firstChild, to = okOf(fig.color); c.width = w; c.height = h;
-      window.HairGL.draw(shiftParams(from, to, fig.rootMode, rootTh), w, h, { rect });
-      c.getContext('2d').drawImage(canvas, 0, 0);
+      const c = fig.firstChild, to = okOf(fig.color); if (c.width !== w) c.width = w; if (c.height !== h) c.height = h;
+      window.HairGL.draw(shiftParams(from, to, fig.rootMode, rootTh), w, h, { rect, sub: true });
+      c.getContext('2d').drawImage(canvas, 0, 0, w, h, 0, 0, w, h);
     }
   }
 
@@ -252,7 +252,10 @@ if (typeof document !== 'undefined') window.Advisor = (() => {
   for (const [id, k] of [['baseL', 'L'], ['baseA', 'a'], ['baseB', 'b']]) $(id).addEventListener('input', () => { base[k] = val(id); edited = true; syncBase(); update(); });
   $('baseRoots').onchange = e => { base.roots = e.target.checked; edited = true; syncBase(); update(); };
   $('btnBaseReset').onclick = reset;
-  $('advMini').onclick = () => $('advisor').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  $('advMini').onclick = () => scrollTo({ top: $('advisor').getBoundingClientRect().top + scrollY - 12, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  // 화면에 보일 때만 미리보기를 그린다
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && thumbsDirty) invalidate(); }, { rootMargin: '200px' }).observe($('advPreview'));
+  $('btnBaseReset').closest('.card').querySelector('details').open = !narrow.matches;
   let lastW = 0; new ResizeObserver(() => { const w = $('advThumbs').clientWidth; if (w && w !== lastW) { lastW = w; thumbsDirty = true; invalidate(); } }).observe($('advThumbs'));
   load();
   return { measure, update, draw, newPhoto() { edited = false; base = measured = null; pickedByUser = false; }, get result() { return result; }, get base() { return base; } };

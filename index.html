@@ -7,6 +7,12 @@
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com">
 <meta name="color-scheme" content="light dark">
 <title>머리 염색 색상 시뮬레이터</title>
+<meta name="description" content="내 사진에 염색 색상을 입혀 보고, 그 색이 되려면 무엇이 필요한지 알아보세요. 사진은 기기 안에서만 처리됩니다.">
+<meta name="theme-color" content="#f3f3f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,12 +33,11 @@
         <button type="button" data-view="grid" aria-pressed="false">여러 색</button>
       </div>
       <button id="btnMask" type="button" class="ghost" aria-pressed="false">마스크 보기</button>
-      <button id="btnZoom" type="button" class="ghost" hidden>화면에 맞춤</button>
     </div>
 
     <div class="stage" id="stage">
       <label class="drop" id="drop" for="file">
-        <strong>사진을 끌어다 놓거나 눌러서 선택하세요</strong>
+        <strong>사진 선택</strong><em class="fine">여기로 끌어다 놓아도 돼요</em>
         <span>얼굴과 머리가 잘 보이는 밝은 사진이 좋아요. 사진은 이 기기 안에서만 처리되고 업로드되지 않습니다.</span>
       </label>
       <input id="file" type="file" accept="image/*" class="vh">
@@ -42,63 +47,61 @@
       </div>
       <span class="tag left" id="tagL" hidden>원본</span>
       <span class="tag right" id="tagR" hidden>결과</span>
+      <button id="btnZoom" type="button" class="ghost zoom" hidden>전체 보기</button>
       <div class="ring" id="ring" hidden></div>
       <div class="grid" id="grid" hidden></div>
       <div class="busy" id="busy" hidden><span></span><p id="busyText"></p></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
     </div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
   </section>
 
   <aside class="controls" id="controls" aria-label="조절" inert>
-    <section>
-      <div class="row"><h2>염색 색상</h2><output id="colorName"></output></div>
+    <div class="tabs" role="tablist" aria-label="조절 항목">
+      <button type="button" role="tab" data-tab="color" id="t-color" aria-controls="tab-color" aria-selected="true">색상</button>
+      <button type="button" role="tab" data-tab="adjust" id="t-adjust" aria-controls="tab-adjust" aria-selected="false" tabindex="-1">조절</button>
+      <button type="button" role="tab" data-tab="mask" id="t-mask" aria-controls="tab-mask" aria-selected="false" tabindex="-1">마스크 수정</button>
+    </div>
+    <section id="tab-color" role="tabpanel" aria-labelledby="t-color">
+      <div class="row colorhead"><h2>염색 색상</h2><output id="colorName"></output></div>
       <div class="palette" id="palette"></div>
+      <button type="button" class="mini" id="advMini" hidden><b class="verdict" id="miniVerdict"></b><span id="miniTitle"></span><u>방법</u></button>
       <div class="custom">
         <label for="picker">직접 고르기</label>
         <input type="color" id="picker" value="#CFC6AE">
         <input type="text" id="hex" value="#CFC6AE" maxlength="7" spellcheck="false" aria-label="색상 헥스 코드">
       </div>
-      <button type="button" class="mini" id="advMini" hidden><b class="verdict" id="miniVerdict"></b><span id="miniTitle"></span><u>방법 보기</u></button>
       <p class="hint" id="gridHint" hidden>색을 눌러 비교 목록에 넣거나 빼세요. 최대 9개까지 볼 수 있고, 사진을 누르면 그 색이 적용됩니다.</p>
     </section>
-
-    <section>
+    <section id="tab-adjust" role="tabpanel" aria-labelledby="t-adjust" hidden>
       <div class="row"><h2>조절</h2><button type="button" class="link" id="btnResetAdj">초기화</button></div>
       <div class="slider"><label for="strength">색 강도</label><output></output><input type="range" id="strength" min="0" max="100" value="100" data-unit="%"></div>
       <div class="slider"><label for="bright">밝기</label><output></output><input type="range" id="bright" min="-30" max="30" value="0" data-signed></div>
       <div class="slider"><label for="yellow">노란기</label><output></output><input type="range" id="yellow" class="t-yellow" min="-30" max="30" value="0" data-signed><div class="ends"><span>보라</span><span>노랑</span></div></div>
       <div class="slider"><label for="green">초록기</label><output></output><input type="range" id="green" class="t-green" min="-30" max="30" value="0" data-signed><div class="ends"><span>마젠타</span><span>초록</span></div></div>
-    </section>
-
-    <section>
+      <hr>
       <label class="check"><input type="checkbox" id="rootOn" checked><span>뿌리(어두운 부분) 보존</span></label>
       <div id="rootBox">
         <div class="slider"><label for="rootTh">어두움 기준</label><output></output><input type="range" id="rootTh" min="0" max="80" value="20"></div>
         <p class="hint">이 명도보다 어두운 머리는 덜 바뀝니다. <button type="button" class="link" id="btnRootAuto">사진에 맞춰 자동</button></p>
       </div>
     </section>
-
-    <section>
-      <label class="check"><input type="checkbox" id="editOn"><span>마스크 수정</span></label>
-      <div id="editBox" hidden>
-        <div class="row">
-          <div class="seg" role="group" aria-label="브러시">
-            <button type="button" data-brush="add" aria-pressed="true">추가</button>
-            <button type="button" data-brush="erase" aria-pressed="false">지우기</button>
-          </div>
-          <button type="button" class="ghost" id="btnUndo" disabled>실행취소</button>
+    <section id="tab-mask" role="tabpanel" aria-labelledby="t-mask" hidden>
+      <p class="hint">빨간 부분이 염색돼요. 휠이나 두 손가락으로 확대하세요. "마스크 보기"를 끄면 결과를 보면서 칠할 수 있어요.</p>
+      <div class="row wrap">
+        <div class="seg" role="group" aria-label="브러시">
+          <button type="button" data-brush="add" aria-pressed="true">추가</button>
+          <button type="button" data-brush="erase" aria-pressed="false">지우기</button>
         </div>
-        <div class="slider"><label for="brush">브러시 크기</label><output></output><input type="range" id="brush" min="4" max="160" value="40" data-unit="px"></div>
-        <p class="hint">빨간 부분이 염색되는 영역이에요. 휠이나 두 손가락으로 확대할 수 있어요.</p>
-        <div class="row left"><button type="button" class="link" id="btnMaskAuto">자동 분할로 되돌리기</button><button type="button" class="link" id="btnMaskClear">모두 지우기</button></div>
+        <div class="row"><button type="button" class="ghost" id="btnUndo" disabled>실행취소</button><button type="button" class="ghost" id="btnRedo" disabled>다시</button></div>
       </div>
+      <div class="slider"><label for="brush">브러시 크기</label><output></output><input type="range" id="brush" min="4" max="160" value="40" data-unit="px"></div>
       <div class="slider"><label for="feather">경계 부드럽게</label><output></output><input type="range" id="feather" min="1" max="6" step="0.5" value="2.5" data-unit="px"></div>
+      <div class="row left"><button type="button" class="link" id="btnMaskAuto">자동 분할로 되돌리기</button><button type="button" class="link" id="btnMaskClear">모두 지우기</button></div>
     </section>
-
-    <section class="save">
-      <button type="button" class="primary" id="btnSave">결과 PNG 저장</button>
-      <button type="button" class="ghost" id="btnSaveCmp">원본|결과 비교 저장</button>
-    </section>
+    <div class="save">
+      <button type="button" class="primary" id="btnSave">결과 저장</button>
+      <button type="button" class="ghost" id="btnSaveCmp">전후 비교 저장</button>
+    </div>
   </aside>
 </main>
 
@@ -110,17 +113,6 @@
   <p class="notice" id="advNotice" hidden></p>
   <p class="hint" id="advEmpty">사진을 올리면 지금 머리 상태와 고른 색을 비교해 방법을 알려드려요. 머리 영역이 비어 있으면 브러시로 먼저 칠해주세요.</p>
   <div class="adv-grid" id="advBody" hidden>
-    <div class="card">
-      <div class="row"><h3>현재 머리</h3><button type="button" class="link" id="btnBaseReset" hidden>사진 추정값으로</button></div>
-      <div id="baseSwatch"></div>
-      <ul class="flags" id="baseFlags"></ul>
-      <p class="hint">사진 조명 때문에 다르게 추정될 수 있어요. 실제와 다르면 고쳐주세요.</p>
-      <div class="slider"><label for="baseLevel">바탕 단계</label><output></output><input type="range" id="baseLevel" min="5" max="10" value="8" data-unit="단계"></div>
-      <div class="slider"><label for="baseL">밝기</label><output></output><input type="range" id="baseL" min="5" max="97" value="60"></div>
-      <div class="slider"><label for="baseB">노란 정도</label><output></output><input type="range" id="baseB" min="-20" max="70" value="25" data-signed></div>
-      <div class="slider"><label for="baseA">초록 ↔ 붉은기</label><output></output><input type="range" id="baseA" min="-25" max="35" value="0" data-signed><div class="ends"><span>초록</span><span>빨강</span></div></div>
-      <label class="check"><input type="checkbox" id="baseRoots"><span>어두운 뿌리가 있음</span></label>
-    </div>
     <div class="card">
       <h3>판정</h3>
       <div id="advTarget"></div>
@@ -136,13 +128,26 @@
       <h4>시간 가이드</h4><ul id="advTime"></ul>
       <h4>시작 전 주의</h4><ul id="advRisk"></ul>
     </div>
+    <div class="card">
+      <div class="row"><h3>현재 머리</h3><button type="button" class="link" id="btnBaseReset" hidden>사진 추정값으로</button></div>
+      <div id="baseSwatch"></div>
+      <ul class="flags" id="baseFlags"></ul>
+      <p class="hint">사진 조명 때문에 다르게 추정될 수 있어요.</p>
+      <details><summary>실제와 다르면 고치기</summary>
+      <div class="slider"><label for="baseLevel">바탕 단계</label><output></output><input type="range" id="baseLevel" min="5" max="10" value="8" data-unit="단계"></div>
+      <div class="slider"><label for="baseL">밝기</label><output></output><input type="range" id="baseL" min="5" max="97" value="60"></div>
+      <div class="slider"><label for="baseB">노란 정도</label><output></output><input type="range" id="baseB" min="-20" max="70" value="25" data-signed></div>
+      <div class="slider"><label for="baseA">초록 ↔ 붉은기</label><output></output><input type="range" id="baseA" min="-25" max="35" value="0" data-signed><div class="ends"><span>초록</span><span>빨강</span></div></div>
+      <label class="check"><input type="checkbox" id="baseRoots"><span>어두운 뿌리가 있음</span></label>
+      </details>
+    </div>
     <div class="card wide">
       <h3>제품 후보</h3>
-      <p class="hint">제품을 누르면 내 사진에 입힌 예상 변화를 볼 수 있어요.</p>
+      <p class="hint">제품을 누르면 내 사진에 입힌 예상 변화가 나와요.</p>
       <div class="prod">
         <ul id="advProducts"></ul>
         <div id="advPreview">
-          <h4 id="advPreviewTitle"></h4>
+          <div><h4 id="advPreviewTitle"></h4><p class="hint" id="advInfo"></p></div>
           <div class="thumbs" id="advThumbs"></div>
           <ul id="advCautions"></ul>
           <p class="hint">지금 머리에 바로 썼을 때의 대략적인 방향이에요. 시간별 색은 실측값이 아닙니다.</p>
@@ -151,6 +156,14 @@
     </div>
   </div>
 </section>
+
+<dialog id="saveDlg" aria-labelledby="saveH">
+  <h2 id="saveH">이미지가 준비됐어요</h2>
+  <img id="saveImg" alt="저장할 염색 결과">
+  <button type="button" class="primary" id="btnShare">사진에 저장 · 공유</button>
+  <button type="button" class="ghost" id="btnFile">파일로 받기</button>
+  <form method="dialog"><button class="link">닫기</button></form>
+</dialog>
 
 <footer>조명·모발 상태에 따라 실제와 다를 수 있는 근사 시뮬레이션입니다.</footer>
 <script src="app.js"></script>
